@@ -27,12 +27,25 @@ Use the run configurations provided by the run widget in your IDE's toolbar, or 
   - Hot reload: `./gradlew :desktopApp:hotRun --auto`
   - Standard run: `./gradlew :desktopApp:run`
 
+### Screen lookup (desktop)
+
+Point at a Japanese word and press F8 to see its definition next to the mouse. It reads horizontal and vertical text. Turn on **SCREEN** in the sidebar first; the hotkey can be changed in Settings.
+
+It needs two OCR models, which the app does not download yet. Put them in `~/.kotoba/models`:
+
+- `meiki.text.detect.v0.1.960x544.onnx` from [meiki.text.detect.v0](https://huggingface.co/rtr46/meiki.text.detect.v0)
+- `meiki.text.rec.v0.960x32.onnx` from [meiki.txt.recognition.v0](https://huggingface.co/rtr46/meiki.txt.recognition.v0)
+
 ### Running tests
 
 Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 
 - Android tests: `./gradlew :shared:testAndroidHostTest`
 - Desktop tests: `./gradlew :shared:jvmTest`
+
+## Credits
+
+The OCR is ported from [meikiocr](https://github.com/rtr46/meikiocr) by rtr46 (Apache License 2.0) and uses the author's models (LGPL-3.0). See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
 
 ---
 

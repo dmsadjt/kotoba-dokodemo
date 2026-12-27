@@ -28,7 +28,6 @@ class ClipboardWatcher(
                         clipboardValue = currentClipboardValue
                         if (japaneseTextRegex.containsMatchIn(clipboardValue)) {
                             ocrLookupViewModel.processOcrText(clipboardValue)
-                            println("OCR results: ${ocrLookupViewModel.searchResult}")
                         }
                     }
                 } catch (e: Exception) {

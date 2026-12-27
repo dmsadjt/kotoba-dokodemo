@@ -14,47 +14,17 @@ class AndroidDictionaryDataSource(context: Context) : DictionaryDataSource {
                 }
             }
         }
-        SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
-    }
-
-    override fun lookup(word: String) : DictionaryEntry? {
-        val cursor = db.rawQuery(
-            "SELECT id, word, reading, meaning FROM dictionary WHERE word = ? LIMIT 1",
-            arrayOf(word)
-        )
-        return cursor.use {
-            if (it.moveToFirst()) {
-                DictionaryEntry(
-                    id = it.getLong(0),
-                    word = it.getString(1),
-                    reading = it.getString(2),
-                    meaning = it.getString(3)
-                )
-            } else null
+        SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).also {
+            CREATE_INDEXES_SQL.forEach(it::execSQL)
         }
     }
 
-    override fun lookupBatch(wordList: List<String>): List<DictionaryEntry> {
-        if (wordList.isEmpty()) return emptyList()
-
-        val placeholders = wordList.joinToString(",") { "?" }
-        val cursor = db.rawQuery(
-            "SELECT id, word, reading, meaning FROM dictionary WHERE word IN ($placeholders)",
-            wordList.toTypedArray()
-        )
-        return cursor.use {
-            val results = mutableListOf<DictionaryEntry>()
-            while (it.moveToNext()) {
-                results.add(
-                    DictionaryEntry(
-                        id = it.getLong(0),
-                        word = it.getString(1),
-                        reading = it.getString(2),
-                        meaning = it.getString(3)
-                    )
-                )
+    override fun find(word: String): List<DictionaryEntry> =
+        db.rawQuery(FIND_ENTRIES_SQL, arrayOf(word, word, word)).use {
+            buildList {
+                while (it.moveToNext()) {
+                    add(DictionaryEntry(it.getLong(0), it.getString(1), it.getString(2), it.getString(3)))
+                }
             }
-            results
         }
-    }
 }

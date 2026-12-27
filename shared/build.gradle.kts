@@ -51,6 +51,8 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.sqldelight.jvm.driver)
             implementation(libs.kuromoji.ipadic)
+            implementation(libs.onnxruntime)
+            implementation(libs.jnativehook)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

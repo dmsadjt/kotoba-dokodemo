@@ -4,16 +4,10 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.dmsadjt.kotoba.db.appModule
 import com.dmsadjt.kotoba.db.jvmModule
-import com.dmsadjt.kotoba.viewmodel.OcrLookupViewModel
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
+import com.dmsadjt.kotoba.settings.SettingsStore
+import org.koin.compose.koinInject
 import org.koin.core.context.startKoin
-import java.awt.Toolkit
-import java.awt.datatransfer.DataFlavor
+import java.awt.SystemTray
 
 fun main() {
     startKoin {
@@ -21,12 +15,23 @@ fun main() {
     }
 
     application {
+        val ui = koinInject<DesktopUi>()
+        val settingsStore = koinInject<SettingsStore>()
 
         Window(
-            onCloseRequest = ::exitApplication,
+            onCloseRequest = {
+                if (settingsStore.settings.closeToTray && SystemTray.isSupported()) {
+                    ui.mainVisible = false
+                } else {
+                    exitApplication()
+                }
+            },
+            visible = ui.mainVisible,
             title = "Kotoba",
         ) {
             App()
         }
+
+        DesktopOverlays(onQuit = ::exitApplication)
     }
 }

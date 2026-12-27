@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,74 +34,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
-import androidx.compose.ui.window.rememberWindowState
 import com.dmsadjt.kotoba.ocr.ClipboardWatcher
 import com.dmsadjt.kotoba.screen.LookupScreen
 import com.dmsadjt.kotoba.screen.MemoListScreen
 import com.dmsadjt.kotoba.screen.ReviewScreen
+import com.dmsadjt.kotoba.screen.SettingsScreen
+import com.dmsadjt.kotoba.settings.SettingsStore
 import com.dmsadjt.kotoba.theme.VhsCard
 import com.dmsadjt.kotoba.theme.VhsColors
 import com.dmsadjt.kotoba.theme.TearDivider
 import com.dmsadjt.kotoba.theme.hardShadow
 import com.dmsadjt.kotoba.theme.stampShape
 import com.dmsadjt.kotoba.theme.ticketShape
-import com.dmsadjt.kotoba.viewmodel.OcrLookupViewModel
-import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
-import java.awt.Toolkit
 
 @Composable
 actual fun App() {
     MaterialTheme {
-        var selectedScreen by remember { mutableStateOf("lookup") }
         val clipboardWatcher = koinInject<ClipboardWatcher>()
         var isWatching by remember { mutableStateOf(false) }
 
-        val ocrLookupViewModel = koinInject<OcrLookupViewModel>()
-        val searchResult = ocrLookupViewModel.searchResult
-
-        if (searchResult.isNotEmpty()) {
-            LaunchedEffect(searchResult) {
-                delay(6000)
-                ocrLookupViewModel.clearResults()
-            }
-
-            // Start at an absolute position (not Alignment.Center) so WindowState.position
-            // is always a WindowPosition.Absolute we can offset while dragging.
-            val screenSize = remember { Toolkit.getDefaultToolkit().screenSize }
-            val popupWidth = 340
-            val popupHeight = (140 + searchResult.size.coerceAtMost(3) * 90).coerceAtMost(420)
-            val ocrWindowState = rememberWindowState(
-                size = DpSize(popupWidth.dp, popupHeight.dp),
-                position = WindowPosition(
-                    x = ((screenSize.width - popupWidth) / 2).dp,
-                    y = ((screenSize.height - popupHeight) / 2).dp
-                )
-            )
-
-            Window(
-                onCloseRequest = { ocrLookupViewModel.clearResults() },
-                state = ocrWindowState,
-                focusable = false,
-                alwaysOnTop = true,
-                undecorated = true,
-                resizable = false,
-                title = "Kotoba Lookup"
-            ) {
-                OcrResultTicket(
-                    entries = searchResult,
-                    onDismiss = { ocrLookupViewModel.clearResults() },
-                    onSave = { entry -> ocrLookupViewModel.saveMemo(entry)},
-                    windowState = ocrWindowState
-                )
-            }
-        }
+        val ui = koinInject<DesktopUi>()
+        val settingsStore = koinInject<SettingsStore>()
 
         Row(
             modifier = Modifier
@@ -135,18 +92,23 @@ actual fun App() {
 
                 StoreNavItem(
                     label = "Lookup",
-                    selected = selectedScreen == "lookup",
-                    onClick = { selectedScreen = "lookup" }
+                    selected = ui.screen == "lookup",
+                    onClick = { ui.screen = "lookup" }
                 )
                 StoreNavItem(
                     label = "My Shelf",
-                    selected = selectedScreen == "memos",
-                    onClick = { selectedScreen = "memos" }
+                    selected = ui.screen == "memos",
+                    onClick = { ui.screen = "memos" }
                 )
                 StoreNavItem(
                     label = "Review",
-                    selected = selectedScreen == "review",
-                    onClick = { selectedScreen = "review" }
+                    selected = ui.screen == "review",
+                    onClick = { ui.screen = "review" }
+                )
+                StoreNavItem(
+                    label = "Settings",
+                    selected = ui.screen == "settings",
+                    onClick = { ui.screen = "settings" }
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -154,11 +116,17 @@ actual fun App() {
                 Spacer(modifier = Modifier.height(4.dp))
 
                 RecordingToggle(
+                    label = "CLIPBOARD",
                     isWatching = isWatching,
                     onToggle = {
                         isWatching = !isWatching
                         if (isWatching) clipboardWatcher.start() else clipboardWatcher.stop()
                     }
+                )
+                RecordingToggle(
+                    label = "SCREEN · ${settingsStore.settings.hotkey.label}",
+                    isWatching = settingsStore.settings.screenLookup,
+                    onToggle = { settingsStore.update { it.copy(screenLookup = !it.screenLookup) } }
                 )
             }
 
@@ -180,10 +148,11 @@ actual fun App() {
                         )
                 )
                 Box(modifier = Modifier.fillMaxSize().padding(24.dp)) {
-                    when (selectedScreen) {
+                    when (ui.screen) {
                         "lookup" -> LookupScreen()
                         "memos" -> MemoListScreen()
                         "review" -> ReviewScreen()
+                        "settings" -> SettingsScreen()
                     }
                 }
             }
@@ -215,7 +184,7 @@ fun StoreNavItem(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun RecordingToggle(isWatching: Boolean, onToggle: () -> Unit) {
+fun RecordingToggle(label: String, isWatching: Boolean, onToggle: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -232,7 +201,7 @@ fun RecordingToggle(isWatching: Boolean, onToggle: () -> Unit) {
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            if (isWatching) "● REC — WATCHING" else "○ STANDBY",
+            if (isWatching) "● $label" else "○ $label",
             color = VhsColors.Cream,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.5.sp,
@@ -242,7 +211,7 @@ fun RecordingToggle(isWatching: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-fun OcrResultTicket(entries: List<DictionaryEntry>, onDismiss: () -> Unit, onSave: (DictionaryEntry) -> Unit, windowState: WindowState) {
+fun OcrResultTicket(entries: List<DictionaryEntry>, message: String?, onDismiss: () -> Unit, onSave: (DictionaryEntry) -> Unit, windowState: WindowState) {
     val density = LocalDensity.current
     val savedIds = remember { mutableStateListOf<Long>() }
 
@@ -296,6 +265,10 @@ fun OcrResultTicket(entries: List<DictionaryEntry>, onDismiss: () -> Unit, onSav
         Spacer(modifier = Modifier.height(10.dp))
         TearDivider()
         Spacer(modifier = Modifier.height(10.dp))
+
+        if (message != null) {
+            Text(message, color = VhsColors.Ink, fontSize = 13.sp)
+        }
 
         entries.forEach { entry ->
             VhsCard(

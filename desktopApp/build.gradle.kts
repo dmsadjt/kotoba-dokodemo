@@ -33,3 +33,11 @@ compose.desktop {
         }
     }
 }
+
+// Manual OCR check: gradlew :desktopApp:ocrFile --args="input.png [boxes.png]"
+tasks.register<JavaExec>("ocrFile") {
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass = "com.dmsadjt.kotoba.ocr.OcrFileRunnerKt"
+    workingDir = rootDir
+    jvmArgs("-Dstdout.encoding=UTF-8", "--enable-native-access=ALL-UNNAMED")
+}
