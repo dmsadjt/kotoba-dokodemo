@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dmsadjt.kotoba.DesktopUi
+import com.dmsadjt.kotoba.ocr.OcrModels
 import com.dmsadjt.kotoba.ocr.ScreenLookup
 import com.dmsadjt.kotoba.settings.SettingsStore
 import com.dmsadjt.kotoba.theme.VhsCard
@@ -31,12 +32,15 @@ import com.dmsadjt.kotoba.theme.VhsColors
 import com.dmsadjt.kotoba.theme.hardShadow
 import com.dmsadjt.kotoba.theme.stampShape
 import org.koin.compose.koinInject
+import java.awt.Desktop
+import java.io.File
 
 @Composable
 fun SettingsScreen(
     store: SettingsStore = koinInject(),
     screenLookup: ScreenLookup = koinInject(),
-    ui: DesktopUi = koinInject()
+    ui: DesktopUi = koinInject(),
+    models: OcrModels = koinInject()
 ) {
     val settings = store.settings
     var recording by remember { mutableStateOf(false) }
@@ -55,7 +59,15 @@ fun SettingsScreen(
             fontSize = 22.sp
         )
 
-        SettingRow("Screen lookup", "Point at a word and press the hotkey") {
+        val progress = models.progress
+        SettingRow(
+            "Screen lookup",
+            when {
+                progress != null -> "Downloading the OCR models: $progress%"
+                !models.installed -> "The first time, this downloads the OCR models (33 MB) from Hugging Face"
+                else -> "Point at a word and press the hotkey"
+            }
+        ) {
             StampButton(if (settings.screenLookup) "ON" else "OFF", active = settings.screenLookup) {
                 store.update { it.copy(screenLookup = !it.screenLookup) }
             }
@@ -90,6 +102,13 @@ fun SettingsScreen(
         SettingRow("Keep running in the tray", "Closing the window hides it. Quit from the tray icon.") {
             StampButton(if (settings.closeToTray) "ON" else "OFF", active = settings.closeToTray) {
                 store.update { it.copy(closeToTray = !it.closeToTray) }
+            }
+        }
+        SettingRow("Credits", "Dictionary: JMdict by the EDRDG (CC BY-SA 4.0). OCR: meiki by rtr46.") {
+            // Only the installed app has this folder.
+            val notices = System.getProperty("compose.application.resources.dir")?.let(::File)
+            if (notices?.isDirectory == true && Desktop.isDesktopSupported()) {
+                StampButton("LICENSES") { runCatching { Desktop.getDesktop().open(notices) } }
             }
         }
     }

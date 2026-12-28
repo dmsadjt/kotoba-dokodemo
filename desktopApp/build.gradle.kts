@@ -26,13 +26,21 @@ compose.desktop {
             isEnabled.set(false)
         }
         nativeDistributions {
-            modules("java.sql")
+            modules("java.sql", "java.instrument", "jdk.unsupported", "jdk.crypto.ec") // the last one is for HTTPS
+            appResourcesRootDir.set(layout.buildDirectory.dir("notices"))
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "com.dmsadjt.kotoba"
-            packageVersion = "1.2.0"
+            packageVersion = "1.3.0"
         }
     }
 }
+
+// Installs the license notices next to the app.
+val syncNotices = tasks.register<Sync>("syncNotices") {
+    from(rootDir) { include("THIRD_PARTY_NOTICES.md", "licenses/**") }
+    into(layout.buildDirectory.dir("notices/common"))
+}
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(syncNotices) }
 
 // Manual OCR check: gradlew :desktopApp:ocrFile --args="input.png [boxes.png]"
 tasks.register<JavaExec>("ocrFile") {

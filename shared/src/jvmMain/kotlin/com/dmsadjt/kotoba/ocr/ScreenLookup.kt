@@ -16,15 +16,18 @@ import java.awt.Point
 import java.awt.Rectangle
 import java.awt.Robot
 import java.awt.image.BufferedImage
+import java.io.IOException
 
 /** Hotkey -> capture around the mouse -> OCR -> popup for the word under the mouse. */
 class ScreenLookup(
     private val settingsStore: SettingsStore,
-    private val viewModel: OcrLookupViewModel
+    private val viewModel: OcrLookupViewModel,
+    private val models: OcrModels
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val scanning = Mutex()
-    private val ocr = lazy { MeikiOcr() }
+    private val preparing = Mutex()
+    private val ocr = lazy { MeikiOcr(models.dir) }
     private val globalHotkey = GlobalHotkey({ settingsStore.settings.hotkey }, ::scanAtCursor)
 
     fun setEnabled(enabled: Boolean) {
@@ -32,11 +35,31 @@ class ScreenLookup(
             globalHotkey.setEnabled(enabled)
         } catch (e: NativeHookException) {
             settingsStore.update { it.copy(screenLookup = false) }
-            viewModel.showMessage("The global hotkey could not start: ${e.message}", null)
+            viewModel.showMessage(hookFailure(e), null)
             return
         }
-        // Load the models now so the first press is quick. A failure is shown on that press.
-        if (enabled) scope.launch { runCatching { ocr.value } }
+        if (enabled) scope.launch { prepareModels() }
+    }
+
+    private fun prepareModels() {
+        if (!preparing.tryLock()) return // already downloading
+        try {
+            if (!models.installed) {
+                models.download()
+                viewModel.showMessage(
+                    "Screen lookup is ready. Point at a word and press ${settingsStore.settings.hotkey.label}.", null
+                )
+            }
+            // Load the models now so the first press is quick. A failure is shown on that press.
+            runCatching { ocr.value }
+        } catch (e: IOException) {
+            settingsStore.update { it.copy(screenLookup = false) }
+            viewModel.showMessage(
+                "The OCR models could not be downloaded: ${e.message ?: e}. Turn screen lookup on to try again.", null
+            )
+        } finally {
+            preparing.unlock()
+        }
     }
 
     fun recordHotkey(onDone: (Hotkey?) -> Unit) = try {
@@ -49,8 +72,12 @@ class ScreenLookup(
     } catch (e: NativeHookException) {
         globalHotkey.cancelRecording()
         onDone(null)
-        viewModel.showMessage("The global hotkey could not start: ${e.message}", null)
+        viewModel.showMessage(hookFailure(e), null)
     }
+
+    private fun hookFailure(e: NativeHookException) =
+        "The global hotkey could not start: ${e.message}" +
+            if (IS_MAC) " Allow Kotoba in System Settings > Privacy & Security > Accessibility, then try again." else ""
 
     fun cancelRecording() = globalHotkey.cancelRecording()
 
@@ -71,6 +98,9 @@ class ScreenLookup(
     }
 
     private suspend fun scan(cursor: Point, screen: Rectangle) {
+        models.progress?.let { percent ->
+            return viewModel.showMessage("Still downloading the OCR models ($percent%).", cursor)
+        }
         if (viewModel.popup != null) {
             viewModel.clearResults()
             delay(POPUP_HIDE_MS) // or the old popup would be in the capture
@@ -85,7 +115,12 @@ class ScreenLookup(
             is OcrHit.Text -> viewModel.showWordAt(
                 hit.line.text, hit.line.chars.take(hit.charIndex).sumOf { it.text.length }, cursor
             )
-            OcrHit.Nothing -> viewModel.showMessage("No text found under the mouse.", cursor)
+            OcrHit.Nothing -> viewModel.showMessage(
+                // Without this permission macOS captures only the wallpaper, and reports no error.
+                "No text found under the mouse." +
+                    if (IS_MAC) " Kotoba also needs Screen Recording permission in System Settings." else "",
+                cursor
+            )
         }
     }
 
@@ -95,5 +130,6 @@ class ScreenLookup(
 
     private companion object {
         const val POPUP_HIDE_MS = 120L
+        val IS_MAC = System.getProperty("os.name").startsWith("Mac")
     }
 }

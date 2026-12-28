@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import com.dmsadjt.kotoba.ocr.ClipboardWatcher
+import com.dmsadjt.kotoba.ocr.OcrModels
 import com.dmsadjt.kotoba.screen.LookupScreen
 import com.dmsadjt.kotoba.screen.MemoListScreen
 import com.dmsadjt.kotoba.screen.ReviewScreen
@@ -60,6 +61,7 @@ actual fun App() {
 
         val ui = koinInject<DesktopUi>()
         val settingsStore = koinInject<SettingsStore>()
+        val ocrModels = koinInject<OcrModels>()
 
         Row(
             modifier = Modifier
@@ -124,7 +126,7 @@ actual fun App() {
                     }
                 )
                 RecordingToggle(
-                    label = "SCREEN · ${settingsStore.settings.hotkey.label}",
+                    label = "SCREEN · ${ocrModels.progress?.let { "$it%" } ?: settingsStore.settings.hotkey.label}",
                     isWatching = settingsStore.settings.screenLookup,
                     onToggle = { settingsStore.update { it.copy(screenLookup = !it.screenLookup) } }
                 )

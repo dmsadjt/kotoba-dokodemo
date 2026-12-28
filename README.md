@@ -31,10 +31,11 @@ Use the run configurations provided by the run widget in your IDE's toolbar, or 
 
 Point at a Japanese word and press F8 to see its definition next to the mouse. It reads horizontal and vertical text. Turn on **SCREEN** in the sidebar first; the hotkey can be changed in Settings.
 
-It needs two OCR models, which the app does not download yet. Put them in `~/.kotoba/models`:
+The first time you turn it on, Kotoba downloads two OCR models (33 MB) from Hugging Face to `~/.kotoba/models`. After that it works offline, and screenshots never leave your computer.
 
-- `meiki.text.detect.v0.1.960x544.onnx` from [meiki.text.detect.v0](https://huggingface.co/rtr46/meiki.text.detect.v0)
-- `meiki.text.rec.v0.960x32.onnx` from [meiki.txt.recognition.v0](https://huggingface.co/rtr46/meiki.txt.recognition.v0)
+- **Windows:** tested. If a game shows no text in exclusive fullscreen, use borderless.
+- **macOS:** not tested yet. Needs the Accessibility and Screen Recording permissions in System Settings. Apple silicon only.
+- **Linux:** not tested yet. Needs an X11 session; the global hotkey does not work on Wayland.
 
 ### Running tests
 
@@ -45,7 +46,10 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 
 ## Credits
 
-The OCR is ported from [meikiocr](https://github.com/rtr46/meikiocr) by rtr46 (Apache License 2.0) and uses the author's models (LGPL-3.0). See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+- Dictionary: [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) by the [EDRDG](https://www.edrdg.org/edrdg/licence.html) (CC BY-SA 4.0).
+- OCR: ported from [meikiocr](https://github.com/rtr46/meikiocr) by rtr46 (Apache-2.0), using the author's models (LGPL-3.0).
+
+See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) for the full list and licenses.
 
 ---
 
